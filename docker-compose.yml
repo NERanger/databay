@@ -1,0 +1,16 @@
+services:
+  databay:
+    build: .
+    container_name: databay
+    restart: unless-stopped
+    ports:
+      - "${DATABAY_PORT:-8770}:8770"
+    environment:
+      DATABAY_TOKENS: ${DATABAY_TOKENS:?set DATABAY_TOKENS in .env}
+      DATABAY_READ_TOKENS: ${DATABAY_READ_TOKENS:-}
+      DATABAY_ALLOWED_ORIGINS: ${DATABAY_ALLOWED_ORIGINS:-}
+    volumes:
+      - databay_data:/data
+
+volumes:
+  databay_data:

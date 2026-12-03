@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.databay.server</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/databay</string>
+    <string>serve</string>
+    <string>--listen</string>
+    <string>127.0.0.1:8770</string>
+    <string>--data-dir</string>
+    <string>/usr/local/var/databay</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DATABAY_TOKENS</key>
+    <string>change-me-write-token</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/databay.stdout.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/databay.stderr.log</string>
+</dict>
+</plist>

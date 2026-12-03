@@ -1,0 +1,20 @@
+[Unit]
+Description=databay self-hosted data vault and MCP catalog
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=databay
+Group=databay
+Environment=DATABAY_LISTEN=0.0.0.0:8770
+Environment=DATABAY_DATA_DIR=/var/lib/databay
+EnvironmentFile=-/etc/databay/env
+ExecStart=/usr/local/bin/databay serve
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
