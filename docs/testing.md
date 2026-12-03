@@ -18,7 +18,8 @@ CGO_ENABLED=0 go build -o /tmp/databay-check ./cmd/databay && rm -f /tmp/databay
 | --- | --- | --- |
 | `cmd/databay` | `cmd/databay/main_test.go` | `TestParseInterspersed` (interspersed flags and positional arguments) |
 | `internal/store` | `internal/store/sqlite_test.go` | `TestCommitAnnotateEventsArtifactsViewsAndQueries` (SQLite persistence, FTS5, metrics, events, artifacts, views, stats, idempotent re-commit) |
-| `internal/server` | `internal/server/server_test.go` | `TestAuthAndOriginGuards`, `TestTusResumableUploadCommitRangeDownloadAndMCP` (bind security, bearer roles, Origin guard, tus resume, Range download, 8 MCP tools) |
+| `internal/server` | `internal/server/server_test.go` | `TestAuthAndOriginGuards`, `TestWebUIRoutesAndRoleHeader`, `TestTusResumableUploadCommitRangeDownloadAndMCP` (bind security, bearer roles, `X-Databay-Role`, Origin guard, Web UI routes, tus resume, Range download, 8 MCP tools) |
+| `internal/webui` | `internal/webui/webui_test.go` | `TestIndexAndAssetsHandlers` (embedded HTML shell headers/CSP and static CSS/JS asset serving) |
 | `internal/client` | `internal/client/client_test.go` | `TestPushDedupAndPullReadThroughCache` (chunked push, SHA-256 deduplication, read-through cache hits) |
 | `internal/blob` | None | Covered indirectly by `internal/server` and `internal/client` tests |
 | `internal/inspect` | None | Covered indirectly by `internal/store` and `internal/server` tests |

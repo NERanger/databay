@@ -39,13 +39,14 @@ SESSION_DIR=$(./bin/databay pull recording_dir)
 | `databay artifact push <id>` | Upload a derived file and attach it to a recording |
 | `databay stats` | Print catalog totals, distributions, and unannotated recording IDs |
 
-## HTTP API and MCP
+## HTTP API, Web UI, and MCP
 
-`databay serve` mounts three interfaces on one port:
+`databay serve` mounts four interfaces on one port:
 
-1. Resumable uploads at `/api/v1/tus` (`POST`, `HEAD`, `PATCH`) backed by `tusd/v2`. Supply base64 `sha256` upload metadata to enforce digest verification before blob promotion.
-2. REST API under `/api/v1/` for blob checks (`HEAD /api/v1/blobs/{sha256}`), `Range` downloads (`GET /api/v1/blobs/{sha256}`), atomic two-phase commits (`POST /api/v1/recordings/{id}/commit`), search, annotations, events, artifacts, saved views, and stats.
-3. Streamable HTTP MCP at `/mcp` exposing `list_recordings`, `get_recording`, `catalog_stats`, `prepare_upload`, `commit_recording`, `annotate_recording`, `add_event`, and `manage_views`.
+1. Embedded Web UI at `GET /` (with static assets under `/assets/`) for browsing, FTS5 search, faceted filtering, inspecting files/events/facts, managing saved views, and inline annotations.
+2. Resumable uploads at `/api/v1/tus` (`POST`, `HEAD`, `PATCH`) backed by `tusd/v2`. Supply base64 `sha256` upload metadata to enforce digest verification before blob promotion.
+3. REST API under `/api/v1/` for blob checks (`HEAD /api/v1/blobs/{sha256}`), `Range` downloads (`GET /api/v1/blobs/{sha256}`), atomic two-phase commits (`POST /api/v1/recordings/{id}/commit`), search, annotations, events, artifacts, saved views, and stats.
+4. Streamable HTTP MCP at `/mcp` exposing `list_recordings`, `get_recording`, `catalog_stats`, `prepare_upload`, `commit_recording`, `annotate_recording`, `add_event`, and `manage_views`.
 
 Non-loopback binds refuse to start without `--token` or `--read-token` unless `--allow-insecure-no-auth` is set. Requests to `/mcp` that include an `Origin` header are checked against `--allowed-origin`, which defaults to `localhost` and `127.0.0.1`. Pass `--public-url` (or `DATABAY_PUBLIC_URL`) behind a reverse proxy so `/mcp` advertises external download and tus upload URLs.
 

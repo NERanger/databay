@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>databay</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563EB' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M9 10v10'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="sidebar-toggle" class="icon-btn mobile-only" type="button" aria-label="Toggle filters sidebar" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>
+          </svg>
+        </button>
+        <a href="/" class="brand" id="brand-reset">
+          <svg class="brand-mark" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2.5"/>
+            <path d="M3 10h18M9.5 10v10"/>
+          </svg>
+          <span class="brand-name">databay</span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <div class="search-wrap">
+          <svg class="search-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.5"/>
+            <path d="M10.5 10.5L13.5 13.5"/>
+          </svg>
+          <input id="search-input" class="search-input" type="search" placeholder="Search recordings, summaries, tags, files..." autocomplete="off" spellcheck="false" aria-label="Search recordings">
+          <kbd class="search-kbd" aria-hidden="true">/</kbd>
+        </div>
+        <div id="quality-pills" class="pill-group" role="group" aria-label="Quality filter"></div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="role-badge" class="role-btn" type="button" title="Authentication status and token">
+          <span class="role-dot" aria-hidden="true"></span>
+          <span id="role-label">Connecting</span>
+        </button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle color theme" title="Toggle light/dark theme">
+          <svg id="theme-icon-sun" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="3"/>
+            <path d="M8 1.5v1.2M8 13.3v1.2M1.5 8h1.2M13.3 8h1.2M3.4 3.4l.85.85M11.75 11.75l.85.85M12.6 3.4l-.85.85M4.25 11.75l-.85.85"/>
+          </svg>
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M13.2 9.8A5.5 5.5 0 0 1 6.2 2.8a5.5 5.5 0 1 0 7 7z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div id="sidebar-backdrop" class="backdrop" hidden></div>
+      <aside id="sidebar" class="sidebar" aria-label="Catalog navigation and filters">
+        <section class="sidebar-section">
+          <div class="section-head">
+            <h2 class="section-title">Vault</h2>
+            <button id="refresh-btn" class="ghost-btn" type="button" title="Reload catalog">Refresh</button>
+          </div>
+          <div id="stats-grid" class="stats-grid"></div>
+        </section>
+
+        <section class="sidebar-section">
+          <div class="section-head">
+            <h2 class="section-title">Saved views</h2>
+            <button id="open-save-view-btn" class="ghost-btn" type="button" hidden>+ Save</button>
+          </div>
+          <div id="views-list" class="facet-list"></div>
+        </section>
+
+        <section class="sidebar-section">
+          <div class="section-head">
+            <h2 class="section-title">Sources</h2>
+          </div>
+          <div id="sources-list" class="facet-list"></div>
+        </section>
+
+        <section class="sidebar-section">
+          <div class="section-head">
+            <h2 class="section-title">Devices</h2>
+          </div>
+          <div id="devices-list" class="facet-list"></div>
+        </section>
+
+        <section class="sidebar-section">
+          <div class="section-head">
+            <h2 class="section-title">Tags</h2>
+          </div>
+          <div id="tags-list" class="tag-cloud"></div>
+        </section>
+      </aside>
+
+      <main class="catalog-pane">
+        <div class="catalog-toolbar">
+          <div class="catalog-heading-group">
+            <h1 id="catalog-heading" class="catalog-heading">Recordings</h1>
+            <span id="catalog-count" class="catalog-count"></span>
+          </div>
+          <div class="catalog-actions">
+            <button id="toggle-advanced-btn" class="btn btn-secondary" type="button" aria-expanded="false">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M2 4h12M4.5 8h7M6.5 12h3"/>
+              </svg>
+              Filters
+            </button>
+            <button id="clear-filters-btn" class="btn btn-ghost" type="button" hidden>Clear all</button>
+          </div>
+        </div>
+
+        <form id="advanced-filters" class="advanced-filters" hidden>
+          <div class="filter-grid">
+            <label class="field">
+              <span class="field-label">Source</span>
+              <input id="filter-source" type="text" placeholder="e.g. field" autocomplete="off">
+            </label>
+            <label class="field">
+              <span class="field-label">Device</span>
+              <input id="filter-device" type="text" placeholder="e.g. camera_rig" autocomplete="off">
+            </label>
+            <label class="field">
+              <span class="field-label">Artifact kind</span>
+              <input id="filter-artifact-kind" type="text" placeholder="e.g. report" autocomplete="off">
+            </label>
+            <label class="field">
+              <span class="field-label">Event kind</span>
+              <input id="filter-event-kind" type="text" placeholder="e.g. anomaly" autocomplete="off">
+            </label>
+            <label class="field">
+              <span class="field-label">Min duration (s)</span>
+              <input id="filter-min-dur" type="number" step="any" min="0" placeholder="0">
+            </label>
+            <label class="field">
+              <span class="field-label">Max duration (s)</span>
+              <input id="filter-max-dur" type="number" step="any" min="0" placeholder="3600">
+            </label>
+          </div>
+          <div class="filter-row-bottom">
+            <div class="metric-add-group">
+              <label class="field field-inline">
+                <span class="field-label">Metric filter</span>
+                <input id="filter-metric-input" type="text" placeholder="key>=value (e.g. fps>=30)" autocomplete="off">
+              </label>
+              <button id="add-metric-btn" class="btn btn-secondary" type="button">Add metric</button>
+            </div>
+            <label class="checkbox-field">
+              <input id="filter-include-broken" type="checkbox">
+              <span>Include broken recordings</span>
+            </label>
+            <button class="btn btn-primary" type="submit">Apply</button>
+          </div>
+        </form>
+
+        <div id="active-chips" class="chips-bar" hidden></div>
+
+        <div id="catalog-list" class="catalog-list" aria-live="polite"></div>
+
+        <div id="pagination-bar" class="pagination-bar" hidden>
+          <span id="pagination-info" class="pagination-info"></span>
+          <div class="pagination-btns">
+            <button id="prev-page-btn" class="btn btn-secondary" type="button">Previous</button>
+            <button id="next-page-btn" class="btn btn-secondary" type="button">Next</button>
+          </div>
+        </div>
+      </main>
+
+      <div id="inspector-backdrop" class="backdrop" hidden></div>
+      <aside id="inspector" class="inspector" aria-label="Recording inspector" hidden>
+        <div class="inspector-header">
+          <div class="inspector-title-wrap">
+            <h2 id="inspector-id" class="inspector-id mono"></h2>
+            <span id="inspector-quality" class="badge"></span>
+          </div>
+          <div class="inspector-header-actions">
+            <button id="copy-pull-btn" class="btn btn-secondary btn-sm" type="button" title="Copy CLI pull command">Copy pull</button>
+            <button id="close-inspector-btn" class="icon-btn" type="button" aria-label="Close inspector" title="Close (Esc)">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+                <path d="M4 4l8 8M12 4l-8 8"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <nav class="inspector-tabs" role="tablist" aria-label="Recording details">
+          <button class="tab-btn" type="button" role="tab" data-tab="overview" aria-selected="true">Overview</button>
+          <button class="tab-btn" type="button" role="tab" data-tab="files" aria-selected="false">Files</button>
+          <button class="tab-btn" type="button" role="tab" data-tab="events" aria-selected="false">Events</button>
+          <button class="tab-btn" type="button" role="tab" data-tab="facts" aria-selected="false">Facts &amp; Meta</button>
+        </nav>
+
+        <div id="inspector-body" class="inspector-body"></div>
+      </aside>
+    </div>
+  </div>
+
+  <dialog id="auth-dialog" class="dialog" aria-labelledby="auth-dialog-title">
+    <form id="auth-form" class="dialog-panel" method="dialog">
+      <div class="dialog-header">
+        <h2 id="auth-dialog-title" class="dialog-title">Authenticate to databay</h2>
+        <button id="auth-close-btn" class="icon-btn" type="button" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8"/>
+          </svg>
+        </button>
+      </div>
+      <p id="auth-help-text" class="dialog-desc">Enter a read or write bearer token to access this vault. Tokens are stored only in this browser tab's sessionStorage.</p>
+      <label class="field">
+        <span class="field-label">Bearer token</span>
+        <input id="auth-token-input" type="password" placeholder="Paste token..." autocomplete="current-password">
+      </label>
+      <p id="auth-error" class="form-error" hidden></p>
+      <div class="dialog-footer">
+        <button id="auth-clear-btn" class="btn btn-ghost" type="button" hidden>Disconnect</button>
+        <div class="dialog-footer-right">
+          <button id="auth-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+          <button id="auth-submit-btn" class="btn btn-primary" type="submit">Connect</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="save-view-dialog" class="dialog" aria-labelledby="save-view-title">
+    <form id="save-view-form" class="dialog-panel" method="dialog">
+      <div class="dialog-header">
+        <h2 id="save-view-title" class="dialog-title">Save current view</h2>
+        <button id="save-view-close-btn" class="icon-btn" type="button" aria-label="Close">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <path d="M4 4l8 8M12 4l-8 8"/>
+          </svg>
+        </button>
+      </div>
+      <div class="dialog-stack">
+        <label class="field">
+          <span class="field-label">View name</span>
+          <input id="save-view-name" type="text" required placeholder="e.g. gold_outdoor" autocomplete="off">
+        </label>
+        <label class="field">
+          <span class="field-label">Description (optional)</span>
+          <input id="save-view-desc" type="text" placeholder="High-quality outdoor captures" autocomplete="off">
+        </label>
+        <div class="save-view-summary">
+          <span class="field-label">Active filter payload</span>
+          <pre id="save-view-preview" class="code-box"></pre>
+        </div>
+        <p id="save-view-error" class="form-error" hidden></p>
+      </div>
+      <div class="dialog-footer">
+        <div></div>
+        <div class="dialog-footer-right">
+          <button id="save-view-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save view</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="preview-dialog" class="dialog dialog-wide" aria-labelledby="preview-title">
+    <div class="dialog-panel preview-panel">
+      <div class="dialog-header">
+        <div class="preview-title-block">
+          <h2 id="preview-title" class="dialog-title mono"></h2>
+          <span id="preview-meta" class="preview-meta mono"></span>
+        </div>
+        <div class="preview-actions">
+          <button id="preview-copy-sha-btn" class="btn btn-secondary btn-sm" type="button">Copy SHA-256</button>
+          <button id="preview-download-btn" class="btn btn-primary btn-sm" type="button">Download</button>
+          <button id="preview-close-btn" class="icon-btn" type="button" aria-label="Close preview">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <path d="M4 4l8 8M12 4l-8 8"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="preview-body" class="preview-body"></div>
+    </div>
+  </dialog>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+</body>
+</html>

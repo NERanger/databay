@@ -20,6 +20,18 @@ const (
 	RoleWrite
 )
 
+// String returns the lowercase role name ("none", "read", or "write").
+func (r Role) String() string {
+	switch r {
+	case RoleRead:
+		return "read"
+	case RoleWrite:
+		return "write"
+	default:
+		return "none"
+	}
+}
+
 type roleContextKey struct{}
 
 // AuthConfig controls bearer authentication and MCP Origin validation.
@@ -114,6 +126,7 @@ func (c AuthConfig) requireRole(minRole Role, next http.Handler) http.Handler {
 			writeError(w, http.StatusForbidden, "write token required")
 			return
 		}
+		w.Header().Set("X-Databay-Role", role.String())
 		ctx := context.WithValue(r.Context(), roleContextKey{}, role)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

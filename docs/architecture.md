@@ -4,7 +4,7 @@ This document is the reference map for packages, runtime state ownership, and bo
 
 ## Module map
 
-The module `github.com/NERanger/databay` (`go 1.27.4`) contains seven Go packages.
+The module `github.com/NERanger/databay` (`go 1.27.4`) contains eight Go packages.
 
 | Package | Purpose | Non-goals | Allowed internal imports | Code and test paths |
 | --- | --- | --- | --- | --- |
@@ -12,8 +12,9 @@ The module `github.com/NERanger/databay` (`go 1.27.4`) contains seven Go package
 | `internal/model` | Shared domain structs, enums, validation helpers | Persistence, HTTP transport, formatting | None | `internal/model/types.go` (no test file) |
 | `internal/blob` | Content-addressed local SHA-256 blob storage and hashing | Metadata indexing, HTTP serving, deletion or GC | None | `internal/blob/store.go` (no test file) |
 | `internal/inspect` | Generic file-bundle inventory and `Inspector` registry | Built-in format-specific parsers (removed in commit `43cd773`) | None | `internal/inspect/inspector.go` (no test file) |
+| `internal/webui` | Embedded zero-build HTML/CSS/ES module Web UI static bundle | Database access, auth enforcement, server routing | None | `internal/webui/webui.go`, `internal/webui/webui_test.go`, `internal/webui/static/` |
 | `internal/store` | SQLite WAL catalog, FTS5 search index, views, stats | Blob storage, auth, HTTP or MCP handling | `internal/inspect`, `internal/model` | `internal/store/sqlite.go`, `internal/store/sqlite_test.go` |
-| `internal/server` | HTTP router, bearer and origin auth, embedded `tusd/v2`, `/mcp` server | Direct SQL outside `store.Store`, direct blob layout outside `blob.LocalStore` | `internal/blob`, `internal/inspect`, `internal/model`, `internal/store` | `internal/server/auth.go`, `handlers.go`, `mcp.go`, `server.go`, `server_test.go` |
+| `internal/server` | HTTP router, bearer and origin auth, embedded `tusd/v2`, `/mcp` server | Direct SQL outside `store.Store`, direct blob layout outside `blob.LocalStore` | `internal/blob`, `internal/inspect`, `internal/model`, `internal/store`, `internal/webui` | `internal/server/auth.go`, `handlers.go`, `mcp.go`, `server.go`, `server_test.go` |
 | `internal/client` | HTTP and tus 1.0.0 upload client plus local read-through cache | Server storage, SQLite access | `internal/blob`, `internal/model` | `internal/client/client.go`, `internal/client/client_test.go` |
 
 ### Startup, shutdown, and failure responsibilities
@@ -49,10 +50,10 @@ Every mutable state domain has one runtime owner and one mutation path.
 
 - Location: `internal/server/auth.go`, `internal/server/server.go`, `internal/server/handlers.go`.
 - Security guard: `ValidateBindSecurity` refuses non-loopback binds without `ReadTokens`, `WriteTokens`, or `AllowInsecureNoAuth`.
-- Authentication and authorization: `requireRole` parses `Authorization: Bearer <token>` and compares with `subtle.ConstantTimeCompare`. When zero tokens are configured, loopback requests (`AllowInsecureNoAuth || isLoopbackRemote`) receive `RoleWrite` and non-loopback requests receive `RoleNone`.
+- Authentication and authorization: `requireRole` parses `Authorization: Bearer <token>` and compares with `subtle.ConstantTimeCompare`. When zero tokens are configured, loopback requests (`AllowInsecureNoAuth || isLoopbackRemote`) receive `RoleWrite` and non-loopback requests receive `RoleNone`. Authenticated responses include `X-Databay-Role: read|write`.
 - Validation and error mapping: `decodeJSONBody` limits JSON bodies to 4 MiB (`4<<20`). `mapStoreError` and `statusForStoreError` translate `store.ErrNotFound` / `blob.ErrNotFound` to HTTP 404, `store.ErrInvalid` / `blob.ErrInvalidDigest` / `blob.ErrDigestMismatch` to HTTP 400, missing blobs on commit or artifact registration to HTTP 422, and unexpected errors to HTTP 500.
-- Public health exception: `GET /healthz` bypasses auth and returns `200 {"status":"ok"}`.
-- Proven by: `TestAuthAndOriginGuards` in `internal/server/server_test.go`.
+- Public health and static UI exceptions: `GET /healthz` bypasses auth and returns `200 {"status":"ok"}`. `GET /` (`GET /{$}`) and `GET /assets/` serve the embedded static Web UI shell without vault data and rely on `/api/v1/*` bearer enforcement for all catalog and blob access.
+- Proven by: `TestAuthAndOriginGuards` and `TestWebUIRoutesAndRoleHeader` in `internal/server/server_test.go`.
 
 ### Tus upload to immutable blob boundary
 

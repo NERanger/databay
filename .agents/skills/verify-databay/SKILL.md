@@ -74,12 +74,14 @@ Run read-only checks to confirm process ownership, binary version, health endpoi
 	kill -0 "$SERVER_PID" && echo "pid_alive=$SERVER_PID"
 	"$BIN" version
 	echo "healthz=$(curl -sS "$BASE_URL/healthz")"
+	echo "webui_index_code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/")"
+	echo "webui_asset_code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/assets/app.js")"
 	echo "stats_no_auth_code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/api/v1/stats")"
 	echo "stats_auth=$(curl -fsS -H "Authorization: Bearer $READ_TOK" "$BASE_URL/api/v1/stats")"
 } >"$EVIDENCE_DIR/doctor.txt"
 ```
 
-Verify `doctor.txt` shows `pid_alive`, `"status":"ok"`, `stats_no_auth_code=401`, and `total_recordings:0`.
+Verify `doctor.txt` shows `pid_alive`, `"status":"ok"`, `webui_index_code=200`, `webui_asset_code=200`, `stats_no_auth_code=401`, and `total_recordings:0`.
 
 ## Drive
 

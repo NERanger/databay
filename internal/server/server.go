@@ -13,6 +13,7 @@ import (
 	"github.com/NERanger/databay/internal/blob"
 	"github.com/NERanger/databay/internal/inspect"
 	"github.com/NERanger/databay/internal/store"
+	"github.com/NERanger/databay/internal/webui"
 	"github.com/tus/tusd/v2/pkg/filelocker"
 	"github.com/tus/tusd/v2/pkg/filestore"
 	tusd "github.com/tus/tusd/v2/pkg/handler"
@@ -80,6 +81,8 @@ func New(cfg Config) (*Server, error) {
 	}
 
 	mux := http.NewServeMux()
+	mux.Handle("GET /{$}", webui.IndexHandler())
+	mux.Handle("GET /assets/", http.StripPrefix("/assets/", webui.AssetsHandler()))
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 
 	mux.Handle("HEAD /api/v1/blobs/{sha256}", cfg.Auth.requireRole(RoleRead, http.HandlerFunc(s.handleHeadBlob)))

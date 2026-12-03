@@ -36,10 +36,12 @@ Parsed in `internal/client/client.go` (`client.New`).
 
 ## HTTP REST and tus 1.0.0 contract
 
-Registered in `internal/server/server.go` and implemented in `internal/server/handlers.go`. Error responses use `Content-Type: application/json; charset=utf-8` with body `{"error":"<message>"}`. HTTP `401` sets `WWW-Authenticate: Bearer realm="databay"`.
+Registered in `internal/server/server.go` and implemented in `internal/server/handlers.go` (and `internal/webui/webui.go` for the embedded Web UI). Error responses use `Content-Type: application/json; charset=utf-8` with body `{"error":"<message>"}`. HTTP `401` sets `WWW-Authenticate: Bearer realm="databay"`. Authenticated responses through `requireRole` set `X-Databay-Role: read` or `X-Databay-Role: write`.
 
 | Method and path | Auth role | Request / query | Success status and response | Error statuses |
 | --- | --- | --- | --- | --- |
+| `GET /` | None | None | `200` embedded Web UI HTML shell (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`) | None |
+| `GET /assets/{path...}` | None | Static asset path (`styles.css`, `app.js`, `api.js`, `state.js`, `ui.js`) | `200` static CSS or ES module asset | `404` |
 | `GET /healthz` | None | None | `200 {"status":"ok"}` | None |
 | `HEAD /api/v1/blobs/{sha256}` | `RoleRead` | 64-char hex digest | `200` with `ETag`, `Content-Length`, `Accept-Ranges: bytes` | `400`, `404`, `500` |
 | `GET /api/v1/blobs/{sha256}` | `RoleRead` | Optional `Range` header | `200` or `206` via `http.ServeContent`, `ETag`, `Cache-Control: public, max-age=31536000, immutable` | `400`, `404`, `500` |

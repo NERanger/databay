@@ -105,6 +105,74 @@ func TestAuthAndOriginGuards(t *testing.T) {
 	}
 }
 
+func TestWebUIRoutesAndRoleHeader(t *testing.T) {
+	ts, _ := newTestServer(t)
+
+	// Static Web UI shell and assets are reachable without bearer token and expose no data.
+	resp := doReq(t, http.MethodGet, ts.URL+"/", "", nil, nil)
+	bodyBytes, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET / status = %d, want 200", resp.StatusCode)
+	}
+	if !strings.HasPrefix(resp.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("GET / Content-Type = %q", resp.Header.Get("Content-Type"))
+	}
+	if !strings.Contains(string(bodyBytes), "/assets/app.js") {
+		t.Fatalf("GET / missing /assets/app.js reference")
+	}
+
+	resp = doReq(t, http.MethodGet, ts.URL+"/assets/app.js", "", nil, nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /assets/app.js status = %d, want 200", resp.StatusCode)
+	}
+
+	// Unknown routes must still 404 rather than falling back to index HTML.
+	for _, unknown := range []string{"/api/v1/does-not-exist", "/unknown-path"} {
+		resp = doReq(t, http.MethodGet, ts.URL+unknown, "read-secret", nil, nil)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Fatalf("GET %s status = %d, want 404", unknown, resp.StatusCode)
+		}
+	}
+
+	// X-Databay-Role header reflects authenticated role and is absent on 401.
+	resp = doReq(t, http.MethodGet, ts.URL+"/api/v1/stats", "", nil, nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized || resp.Header.Get("X-Databay-Role") != "" {
+		t.Fatalf("unauthenticated stats status=%d role=%q", resp.StatusCode, resp.Header.Get("X-Databay-Role"))
+	}
+
+	resp = doReq(t, http.MethodGet, ts.URL+"/api/v1/stats", "read-secret", nil, nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("X-Databay-Role") != "read" {
+		t.Fatalf("read token stats status=%d role=%q", resp.StatusCode, resp.Header.Get("X-Databay-Role"))
+	}
+
+	resp = doReq(t, http.MethodGet, ts.URL+"/api/v1/stats", "write-secret", nil, nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("X-Databay-Role") != "write" {
+		t.Fatalf("write token stats status=%d role=%q", resp.StatusCode, resp.Header.Get("X-Databay-Role"))
+	}
+
+	// Loopback no-auth server advertises write role.
+	noAuthSrv, err := New(Config{DataDir: t.TempDir(), Version: "test"})
+	if err != nil {
+		t.Fatalf("server.New no-auth: %v", err)
+	}
+	noAuthTS := httptest.NewServer(noAuthSrv.Handler())
+	defer func() {
+		noAuthTS.Close()
+		_ = noAuthSrv.Close()
+	}()
+	resp = doReq(t, http.MethodGet, noAuthTS.URL+"/api/v1/stats", "", nil, nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("X-Databay-Role") != "write" {
+		t.Fatalf("loopback no-auth stats status=%d role=%q", resp.StatusCode, resp.Header.Get("X-Databay-Role"))
+	}
+}
+
 func TestTusResumableUploadCommitRangeDownloadAndMCP(t *testing.T) {
 	ts, _ := newTestServer(t)
 
