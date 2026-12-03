@@ -49,18 +49,24 @@ func TestPushDedupAndPullReadThroughCache(t *testing.T) {
 	}
 
 	ctx := context.Background()
+	dur := 42.5
 	push1, err := cl.PushDir(ctx, "run_01", srcDir, PushOptions{
-		Source:  "field",
-		Device:  "rig_a",
-		Quality: model.QualityGold,
-		Summary: "Test push",
-		Tags:    []string{"outdoor"},
+		Source:      "field",
+		Device:      "rig_a",
+		DurationSec: &dur,
+		Quality:     model.QualityGold,
+		Summary:     "Test push",
+		Tags:        []string{"outdoor"},
+		Facts:       map[string]any{"sensor_suite": "stereo_imu"},
 	})
 	if err != nil {
 		t.Fatalf("PushDir #1: %v", err)
 	}
 	if push1.UploadedFiles != 2 || push1.SkippedFiles != 0 || push1.BytesUploaded != 41 {
 		t.Fatalf("unexpected push1 result: %+v", push1)
+	}
+	if push1.Recording.DurationSec == nil || *push1.Recording.DurationSec != 42.5 || push1.Recording.Facts["sensor_suite"] != "stereo_imu" {
+		t.Fatalf("client-supplied duration/facts did not persist: %+v", push1.Recording)
 	}
 
 	// Re-pushing identical directory must skip all blobs via HEAD dedup.

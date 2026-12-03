@@ -125,10 +125,12 @@ type SavedView struct {
 type CommitRequest struct {
 	Source      string             `json:"source,omitempty"`
 	Device      string             `json:"device,omitempty"`
+	DurationSec *float64           `json:"duration_s,omitempty"`
 	CapturedAt  string             `json:"captured_at,omitempty"`
 	Quality     Quality            `json:"quality,omitempty"`
 	Summary     string             `json:"summary,omitempty"`
 	Tags        []string           `json:"tags,omitempty"`
+	Facts       map[string]any     `json:"facts,omitempty"`
 	Metrics     map[string]float64 `json:"metrics,omitempty"`
 	Metadata    map[string]any     `json:"metadata,omitempty"`
 	Files       []FileEntry        `json:"files"`

@@ -17,7 +17,7 @@ In a second terminal, push a directory, inspect it, and pull it through the cach
 export DATABAY_URL=http://127.0.0.1:8770
 export DATABAY_TOKEN=dev-write-token
 
-./bin/databay push /path/to/recording_dir --source field --device xiaomi14 --tag outdoor
+./bin/databay push /path/to/recording_dir --source field --device camera_rig --duration 42.5 --facts-file facts.json --tag outdoor
 ./bin/databay ls --tag outdoor
 ./bin/databay inspect recording_dir
 SESSION_DIR=$(./bin/databay pull recording_dir)
@@ -28,7 +28,7 @@ SESSION_DIR=$(./bin/databay pull recording_dir)
 | Command | Purpose |
 | --- | --- |
 | `databay serve` | Run the HTTP API, tus upload endpoint, and `/mcp` server |
-| `databay push <dir>` | Hash files, deduplicate blobs, upload missing files via tus, and commit a recording |
+| `databay push <dir>` | Hash files, deduplicate blobs, upload missing files via tus, and commit a recording (supports `--duration` and `--facts-file`) |
 | `databay pull <id>` | Materialize files into `$DATABAY_CACHE_DIR/recordings/<id>` and print the directory path |
 | `databay ls` | Query recordings by FTS text, tags, source, device, quality, metrics, or saved view |
 | `databay inspect <id>` | Print full recording JSON including files, facts, metrics, artifacts, and events |
@@ -71,4 +71,4 @@ The container mounts `/data` as a persistent volume and exposes port `8770`.
 
 ## Architecture notes
 
-Core storage and query tables are format-agnostic. Format-specific inspection runs through pluggable `Inspector` implementations during `commit`. Built-in v1 ships with `MCAPInspector`, which reads `.mcap` summary records, topic counts, message rates, attachments, and metadata without external schemas.
+`databay` is format-agnostic. The server records generic file inventories (`file_count`, `total_bytes`, `filenames`, `extensions`) on commit and accepts arbitrary domain `duration_s`, `facts`, `metrics`, `events`, and derived `artifacts` from any upstream ingestion pipeline.

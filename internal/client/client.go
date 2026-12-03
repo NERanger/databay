@@ -87,14 +87,16 @@ func New(cfg Config) (*Client, error) {
 
 // PushOptions supplies optional initial metadata when pushing a directory.
 type PushOptions struct {
-	Source     string
-	Device     string
-	CapturedAt string
-	Quality    model.Quality
-	Summary    string
-	Tags       []string
-	Metrics    map[string]float64
-	Metadata   map[string]any
+	Source      string
+	Device      string
+	DurationSec *float64
+	CapturedAt  string
+	Quality     model.Quality
+	Summary     string
+	Tags        []string
+	Facts       map[string]any
+	Metrics     map[string]float64
+	Metadata    map[string]any
 }
 
 // PushResult summarizes bytes uploaded vs skipped by blob deduplication.
@@ -123,12 +125,14 @@ type PullResult struct {
 
 func inferRole(filename string) string {
 	switch strings.ToLower(filepath.Ext(filename)) {
-	case ".mcap", ".bag", ".db3", ".parquet", ".ibt":
-		return "data"
 	case ".mp4", ".mkv", ".mov", ".avi", ".webm":
 		return "video"
+	case ".wav", ".flac", ".mp3", ".aac", ".ogg":
+		return "audio"
+	case ".png", ".jpg", ".jpeg", ".webp", ".tiff":
+		return "image"
 	default:
-		return "aux"
+		return "file"
 	}
 }
 
@@ -402,15 +406,17 @@ func (c *Client) PushDir(ctx context.Context, id, dir string, opts PushOptions) 
 
 	var rec model.Recording
 	err = c.doJSON(ctx, http.MethodPost, "/api/v1/recordings/"+url.PathEscape(id)+"/commit", model.CommitRequest{
-		Source:     opts.Source,
-		Device:     opts.Device,
-		CapturedAt: opts.CapturedAt,
-		Quality:    opts.Quality,
-		Summary:    opts.Summary,
-		Tags:       opts.Tags,
-		Metrics:    opts.Metrics,
-		Metadata:   opts.Metadata,
-		Files:      files,
+		Source:      opts.Source,
+		Device:      opts.Device,
+		DurationSec: opts.DurationSec,
+		CapturedAt:  opts.CapturedAt,
+		Quality:     opts.Quality,
+		Summary:     opts.Summary,
+		Tags:        opts.Tags,
+		Facts:       opts.Facts,
+		Metrics:     opts.Metrics,
+		Metadata:    opts.Metadata,
+		Files:       files,
 	}, &rec)
 	if err != nil {
 		return nil, err

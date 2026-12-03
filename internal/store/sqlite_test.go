@@ -35,13 +35,13 @@ func TestCommitAnnotateEventsArtifactsViewsAndQueries(t *testing.T) {
 		Tags:    []string{"driving", "loop_closure"},
 		Metrics: map[string]float64{"gnss_max_gap_s": 0.5},
 		Files: []model.FileEntry{
-			{Role: "data", Filename: "log.mcap", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", SizeBytes: 1000},
+			{Role: "file", Filename: "sensor.bin", SHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", SizeBytes: 1000},
 			{Role: "video", Filename: "video.mp4", SHA256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", SizeBytes: 2000},
 		},
 	}, inspect.BundleOutput{
 		InspectorVersion: "v1",
 		DurationSec:      &dur1,
-		Facts:            map[string]any{"mcap_channel_count": 6},
+		Facts:            map[string]any{"file_count": 2},
 		Metrics:          map[string]float64{"duration_s": dur1},
 	})
 	if err != nil {
@@ -50,20 +50,21 @@ func TestCommitAnnotateEventsArtifactsViewsAndQueries(t *testing.T) {
 
 	dur2 := 95.0
 	_, err = st.CommitRecording(ctx, "xiaomi_field_01", model.CommitRequest{
-		Source:  "field",
-		Device:  "xiaomi14",
-		Quality: model.QualityUsable,
-		Summary: "Hand-held garage entry with 22s GNSS outage",
-		Tags:    []string{"handheld", "gnss_outage"},
-		Metrics: map[string]float64{"gnss_max_gap_s": 22.4},
+		Source:      "field",
+		Device:      "xiaomi14",
+		DurationSec: &dur2,
+		Quality:     model.QualityUsable,
+		Summary:     "Hand-held garage entry with 22s GNSS outage",
+		Tags:        []string{"handheld", "gnss_outage"},
+		Facts:       map[string]any{"sensor_rig": "ultrawide_imu_v2"},
+		Metrics:     map[string]float64{"gnss_max_gap_s": 22.4},
 		Files: []model.FileEntry{
-			{Role: "data", Filename: "log.mcap", SHA256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", SizeBytes: 1500},
+			{Role: "file", Filename: "sensors.bin", SHA256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", SizeBytes: 1500},
 		},
 	}, inspect.BundleOutput{
 		InspectorVersion: "v1",
-		DurationSec:      &dur2,
-		Facts:            map[string]any{"mcap_channel_count": 8},
-		Metrics:          map[string]float64{"duration_s": dur2},
+		Facts:            map[string]any{"file_count": 1},
+		Metrics:          map[string]float64{"file_count": 1},
 	})
 	if err != nil {
 		t.Fatalf("CommitRecording xiaomi_field_01: %v", err)
@@ -74,7 +75,7 @@ func TestCommitAnnotateEventsArtifactsViewsAndQueries(t *testing.T) {
 		Device:  "xiaomi14",
 		Quality: model.QualityBroken,
 		Files: []model.FileEntry{
-			{Role: "data", Filename: "log.mcap", SHA256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", SizeBytes: 100},
+			{Role: "file", Filename: "sensors.bin", SHA256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", SizeBytes: 100},
 		},
 	}, inspect.BundleOutput{InspectorVersion: "v1"})
 	if err != nil {
@@ -93,10 +94,14 @@ func TestCommitAnnotateEventsArtifactsViewsAndQueries(t *testing.T) {
 		t.Fatalf("expected 3 recordings with IncludeBroken, got %d (err=%v)", len(recs), err)
 	}
 
-	// FTS5 query with hyphenated/non-trivial token safety.
+	// FTS5 query with hyphenated/non-trivial token safety and client-supplied facts.
 	recs, err = st.ListRecordings(ctx, model.ListFilter{Query: "Hand-held garage"})
 	if err != nil || len(recs) != 1 || recs[0].ID != "xiaomi_field_01" {
 		t.Fatalf("FTS5 query failed: got %+v err=%v", recs, err)
+	}
+	recs, err = st.ListRecordings(ctx, model.ListFilter{Query: "ultrawide_imu_v2"})
+	if err != nil || len(recs) != 1 || recs[0].ID != "xiaomi_field_01" || recs[0].DurationSec == nil || *recs[0].DurationSec != 95.0 {
+		t.Fatalf("FTS5 query on client facts/duration failed: got %+v err=%v", recs, err)
 	}
 
 	// Metric range filter.
@@ -161,9 +166,9 @@ func TestCommitAnnotateEventsArtifactsViewsAndQueries(t *testing.T) {
 	}
 	recommitted, err := st.CommitRecording(ctx, "xiaomi_field_01", model.CommitRequest{
 		Files: []model.FileEntry{
-			{Role: "data", Filename: "log.mcap", SHA256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", SizeBytes: 1500},
+			{Role: "file", Filename: "sensors.bin", SHA256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", SizeBytes: 1500},
 		},
-	}, inspect.BundleOutput{InspectorVersion: "v2", Facts: map[string]any{"mcap_channel_count": 9}})
+	}, inspect.BundleOutput{InspectorVersion: "v2", Facts: map[string]any{"file_count": 1}})
 	if err != nil {
 		t.Fatalf("re-commit: %v", err)
 	}

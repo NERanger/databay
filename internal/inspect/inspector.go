@@ -35,13 +35,9 @@ type Registry struct {
 	inspectors []Inspector
 }
 
-// NewDefaultRegistry returns a Registry preloaded with built-in format inspectors.
+// NewDefaultRegistry returns a Registry with zero format-specific built-in inspectors.
 func NewDefaultRegistry() *Registry {
-	return &Registry{
-		inspectors: []Inspector{
-			MCAPInspector{},
-		},
-	}
+	return &Registry{}
 }
 
 // BundleOutput summarizes merged inspection results across all files in a recording.

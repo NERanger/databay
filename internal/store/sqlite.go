@@ -225,7 +225,18 @@ func (s *Store) CommitRecording(ctx context.Context, id string, req model.Commit
 
 	now := nowUTC()
 	fp := computeFingerprint(req.Files)
-	factsJSON, err := marshalJSONMap(inspected.Facts)
+	mergedFacts := make(map[string]any, len(inspected.Facts)+len(req.Facts))
+	for k, v := range inspected.Facts {
+		mergedFacts[k] = v
+	}
+	for k, v := range req.Facts {
+		if v == nil {
+			delete(mergedFacts, k)
+		} else {
+			mergedFacts[k] = v
+		}
+	}
+	factsJSON, err := marshalJSONMap(mergedFacts)
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +281,9 @@ func (s *Store) CommitRecording(ctx context.Context, id string, req model.Commit
 	}
 
 	var durationVal any
-	if inspected.DurationSec != nil {
+	if req.DurationSec != nil {
+		durationVal = *req.DurationSec
+	} else if inspected.DurationSec != nil {
 		durationVal = *inspected.DurationSec
 	} else if curDuration.Valid {
 		durationVal = curDuration.Float64

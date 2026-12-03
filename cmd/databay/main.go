@@ -232,6 +232,8 @@ func cmdPush(args []string) error {
 	id := fs.String("id", "", "Recording ID (defaults to directory basename)")
 	source := fs.String("source", "", "Source label (e.g. benchmark, field, sim)")
 	device := fs.String("device", "", "Device identifier")
+	duration := fs.Float64("duration", 0, "Optional recording duration in seconds")
+	factsFile := fs.String("facts-file", "", "Optional JSON object file of domain facts")
 	quality := fs.String("quality", "", "Quality: gold, usable, noisy, broken")
 	summary := fs.String("summary", "", "One-line recording summary")
 	jsonOut := fs.Bool("json", false, "Print JSON output")
@@ -246,6 +248,24 @@ func cmdPush(args []string) error {
 	}
 	dir := fs.Arg(0)
 
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+
+	var durationPtr *float64
+	if visited["duration"] {
+		durationPtr = duration
+	}
+	var factsMap map[string]any
+	if *factsFile != "" {
+		raw, err := os.ReadFile(*factsFile)
+		if err != nil {
+			return fmt.Errorf("read --facts-file: %w", err)
+		}
+		if err := json.Unmarshal(raw, &factsMap); err != nil {
+			return fmt.Errorf("parse --facts-file: %w", err)
+		}
+	}
+
 	metricMap, err := parseMetricAssignments(metrics)
 	if err != nil {
 		return err
@@ -255,12 +275,14 @@ func cmdPush(args []string) error {
 		return err
 	}
 	res, err := cl.PushDir(context.Background(), *id, dir, client.PushOptions{
-		Source:  *source,
-		Device:  *device,
-		Quality: model.Quality(*quality),
-		Summary: *summary,
-		Tags:    tags,
-		Metrics: metricMap,
+		Source:      *source,
+		Device:      *device,
+		DurationSec: durationPtr,
+		Quality:     model.Quality(*quality),
+		Summary:     *summary,
+		Tags:        tags,
+		Facts:       factsMap,
+		Metrics:     metricMap,
 	})
 	if err != nil {
 		return err
