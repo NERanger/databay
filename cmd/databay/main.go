@@ -142,6 +142,7 @@ func cmdServe(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
 	listen := fs.String("listen", envOr("DATABAY_LISTEN", "127.0.0.1:8770"), "HTTP listen address")
 	dataDir := fs.String("data-dir", envOr("DATABAY_DATA_DIR", "./data"), "Persistent data directory")
+	publicURL := fs.String("public-url", envOr("DATABAY_PUBLIC_URL", ""), "Optional external base URL advertised via /mcp")
 	allowInsecure := fs.Bool("allow-insecure-no-auth", false, "Allow non-loopback bind without auth tokens")
 	var writeTokens, readTokens, allowedOrigins multiFlag
 	fs.Var(&writeTokens, "token", "Bearer token with read+write access (repeatable; or DATABAY_TOKENS)")
@@ -173,10 +174,11 @@ func cmdServe(args []string) error {
 
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	srv, err := server.New(server.Config{
-		DataDir: *dataDir,
-		Version: version,
-		Auth:    authCfg,
-		Logger:  logger,
+		DataDir:   *dataDir,
+		Version:   version,
+		PublicURL: *publicURL,
+		Auth:      authCfg,
+		Logger:    logger,
 	})
 	if err != nil {
 		return err

@@ -222,8 +222,87 @@ func TestTusResumableUploadCommitRangeDownloadAndMCP(t *testing.T) {
 	defer session.Close()
 
 	toolsRes, err := session.ListTools(context.Background(), nil)
-	if err != nil || len(toolsRes.Tools) != 6 {
-		t.Fatalf("ListTools expected 6 tools, got %d err=%v", len(toolsRes.Tools), err)
+	if err != nil || len(toolsRes.Tools) != 8 {
+		t.Fatalf("ListTools expected 8 tools, got %d err=%v", len(toolsRes.Tools), err)
+	}
+
+	// Verify initialize exposes non-empty instructions.
+	initResp := doReq(t, http.MethodPost, ts.URL+"/mcp", "read-secret", map[string]string{
+		"Content-Type": "application/json",
+		"Accept":       "application/json, text/event-stream",
+	}, []byte(`{"jsonrpc":"2.0","id":99,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"init-check","version":"1.0"}}}`))
+	initBody, _ := io.ReadAll(initResp.Body)
+	initResp.Body.Close()
+	if initResp.StatusCode != http.StatusOK || !strings.Contains(string(initBody), `"instructions"`) || !strings.Contains(string(initBody), "prepare_upload") {
+		t.Fatalf("initialize missing instructions: status=%d body=%s", initResp.StatusCode, string(initBody))
+	}
+
+	// Verify get_recording returns download_urls and pull_command.
+	getRes, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "get_recording",
+		Arguments: map[string]any{"id": "rec_01"},
+	})
+	if err != nil || getRes.IsError {
+		t.Fatalf("MCP get_recording failed: err=%v res=%+v", err, getRes)
+	}
+	getBytes, _ := json.Marshal(getRes.StructuredContent)
+	if !strings.Contains(string(getBytes), ts.URL+"/api/v1/blobs/"+digest) || !strings.Contains(string(getBytes), "databay pull rec_01") {
+		t.Fatalf("get_recording missing download_urls or pull_command: %s", string(getBytes))
+	}
+
+	// Verify prepare_upload splits existing vs missing blobs and never leaks raw tokens.
+	missingDigest := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	prepRes, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "prepare_upload",
+		Arguments: map[string]any{
+			"recording_id": "rec_02",
+			"files": []map[string]any{
+				{"filename": "data.bin", "sha256": digest, "size_bytes": len(payload), "role": "file"},
+				{"filename": "new.bin", "sha256": missingDigest, "size_bytes": 128, "role": "file"},
+			},
+		},
+	})
+	if err != nil || prepRes.IsError {
+		t.Fatalf("MCP prepare_upload failed: err=%v res=%+v", err, prepRes)
+	}
+	prepBytes, _ := json.Marshal(prepRes.StructuredContent)
+	prepStr := string(prepBytes)
+	if strings.Contains(prepStr, "write-secret") || strings.Contains(prepStr, "read-secret") {
+		t.Fatalf("prepare_upload leaked auth token: %s", prepStr)
+	}
+	var prepOut struct {
+		BaseURL        string `json:"base_url"`
+		TusEndpoint    string `json:"tus_endpoint"`
+		CommitEndpoint string `json:"commit_endpoint"`
+		DedupSkipped   []struct {
+			Filename string `json:"filename"`
+		} `json:"dedup_skipped"`
+		MissingFiles []struct {
+			Filename       string `json:"filename"`
+			UploadMetadata string `json:"upload_metadata"`
+		} `json:"missing_files"`
+	}
+	if err := json.Unmarshal(prepBytes, &prepOut); err != nil {
+		t.Fatalf("unmarshal prepare_upload output: %v", err)
+	}
+	if prepOut.BaseURL != ts.URL || prepOut.TusEndpoint != ts.URL+"/api/v1/tus" || len(prepOut.DedupSkipped) != 1 || prepOut.DedupSkipped[0].Filename != "data.bin" || len(prepOut.MissingFiles) != 1 || prepOut.MissingFiles[0].Filename != "new.bin" || prepOut.MissingFiles[0].UploadMetadata == "" {
+		t.Fatalf("unexpected prepare_upload output: %+v", prepOut)
+	}
+
+	// Verify commit_recording via MCP commits a new recording referencing an uploaded blob.
+	commitRes, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "commit_recording",
+		Arguments: map[string]any{
+			"id":      "rec_02",
+			"source":  "mcp",
+			"summary": "Committed via MCP",
+			"files": []map[string]any{
+				{"role": "file", "filename": "data.bin", "sha256": digest, "size_bytes": len(payload)},
+			},
+		},
+	})
+	if err != nil || commitRes.IsError {
+		t.Fatalf("MCP commit_recording failed: err=%v res=%+v", err, commitRes)
 	}
 
 	callRes, err := session.CallTool(context.Background(), &mcp.CallToolParams{
@@ -246,7 +325,7 @@ func TestTusResumableUploadCommitRangeDownloadAndMCP(t *testing.T) {
 		t.Fatalf("MCP annotate_recording failed: err=%v res=%+v", err, annRes)
 	}
 
-	// Read-only client must be rejected on mutating MCP tool.
+	// Read-only client must be rejected on all mutating MCP tools.
 	roClient := &http.Client{
 		Transport: bearerTransport{token: "read-secret", base: http.DefaultTransport},
 	}
@@ -259,12 +338,21 @@ func TestTusResumableUploadCommitRangeDownloadAndMCP(t *testing.T) {
 		t.Fatalf("ro mcp Connect: %v", err)
 	}
 	defer roSess.Close()
-	roMut, err := roSess.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "annotate_recording",
-		Arguments: map[string]any{"id": "rec_01", "summary": "should fail"},
-	})
-	if err == nil && !roMut.IsError {
-		t.Fatalf("expected error calling mutating MCP tool with read token")
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+	}{
+		{name: "annotate_recording", args: map[string]any{"id": "rec_01", "summary": "should fail"}},
+		{name: "prepare_upload", args: map[string]any{"recording_id": "rec_03"}},
+		{name: "commit_recording", args: map[string]any{"id": "rec_03", "files": []map[string]any{{"role": "file", "filename": "data.bin", "sha256": digest, "size_bytes": len(payload)}}}},
+	} {
+		roMut, callErr := roSess.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      tc.name,
+			Arguments: tc.args,
+		})
+		if callErr == nil && !roMut.IsError {
+			t.Fatalf("expected error calling mutating MCP tool %s with read token", tc.name)
+		}
 	}
 
 	// Verify MCP mutation persisted in store via REST GET.

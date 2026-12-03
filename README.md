@@ -45,9 +45,9 @@ SESSION_DIR=$(./bin/databay pull recording_dir)
 
 1. Resumable uploads at `/api/v1/tus` (`POST`, `HEAD`, `PATCH`) backed by `tusd/v2`. Supply base64 `sha256` upload metadata to enforce digest verification before blob promotion.
 2. REST API under `/api/v1/` for blob checks (`HEAD /api/v1/blobs/{sha256}`), `Range` downloads (`GET /api/v1/blobs/{sha256}`), atomic two-phase commits (`POST /api/v1/recordings/{id}/commit`), search, annotations, events, artifacts, saved views, and stats.
-3. Streamable HTTP MCP at `/mcp` exposing `list_recordings`, `get_recording`, `catalog_stats`, `annotate_recording`, `add_event`, and `manage_views`.
+3. Streamable HTTP MCP at `/mcp` exposing `list_recordings`, `get_recording`, `catalog_stats`, `prepare_upload`, `commit_recording`, `annotate_recording`, `add_event`, and `manage_views`.
 
-Non-loopback binds refuse to start without `--token` or `--read-token` unless `--allow-insecure-no-auth` is set. Requests to `/mcp` that include an `Origin` header are checked against `--allowed-origin`, which defaults to `localhost` and `127.0.0.1`.
+Non-loopback binds refuse to start without `--token` or `--read-token` unless `--allow-insecure-no-auth` is set. Requests to `/mcp` that include an `Origin` header are checked against `--allowed-origin`, which defaults to `localhost` and `127.0.0.1`. Pass `--public-url` (or `DATABAY_PUBLIC_URL`) behind a reverse proxy so `/mcp` advertises external download and tus upload URLs.
 
 Connect any Streamable HTTP MCP client to `http://<host>:8770/mcp` with header `Authorization: Bearer <token>`.
 

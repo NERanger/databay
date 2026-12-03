@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -19,16 +20,18 @@ import (
 
 // Config configures a databay HTTP + tus + MCP Server instance.
 type Config struct {
-	DataDir string
-	Version string
-	Auth    AuthConfig
-	Logger  *slog.Logger
+	DataDir   string
+	Version   string
+	PublicURL string
+	Auth      AuthConfig
+	Logger    *slog.Logger
 }
 
 // Server serves the databay REST API, embedded tusd uploads, and Streamable HTTP MCP.
 type Server struct {
 	dataDir   string
 	version   string
+	publicURL string
 	auth      AuthConfig
 	blobs     *blob.LocalStore
 	store     *store.Store
@@ -62,6 +65,7 @@ func New(cfg Config) (*Server, error) {
 	s := &Server{
 		dataDir:   cfg.DataDir,
 		version:   cfg.Version,
+		publicURL: strings.TrimRight(strings.TrimSpace(cfg.PublicURL), "/"),
 		auth:      cfg.Auth,
 		blobs:     blobs,
 		store:     st,
@@ -103,10 +107,57 @@ func New(cfg Config) (*Server, error) {
 	mux.Handle("GET /api/v1/stats", cfg.Auth.requireRole(RoleRead, http.HandlerFunc(s.handleStats)))
 
 	mcpHandler := s.newMCPHandler()
-	mux.Handle("/mcp", cfg.Auth.requireOrigin(cfg.Auth.requireRole(RoleRead, mcpHandler)))
+	mux.Handle("/mcp", cfg.Auth.requireOrigin(cfg.Auth.requireRole(RoleRead, s.withBaseURL(mcpHandler))))
 
 	s.handler = mux
 	return s, nil
+}
+
+type baseURLContextKey struct{}
+
+func (s *Server) withBaseURL(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		base := s.resolveRequestBaseURL(r)
+		ctx := context.WithValue(r.Context(), baseURLContextKey{}, base)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func (s *Server) resolveRequestBaseURL(r *http.Request) string {
+	if s.publicURL != "" {
+		return s.publicURL
+	}
+	scheme := "http"
+	if proto := firstHeaderVal(r.Header.Get("X-Forwarded-Proto")); proto != "" {
+		scheme = proto
+	} else if r.TLS != nil {
+		scheme = "https"
+	}
+	host := firstHeaderVal(r.Header.Get("X-Forwarded-Host"))
+	if host == "" {
+		host = r.Host
+	}
+	if host == "" {
+		return ""
+	}
+	return scheme + "://" + host
+}
+
+func firstHeaderVal(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	if idx := strings.IndexByte(raw, ','); idx >= 0 {
+		raw = raw[:idx]
+	}
+	return strings.TrimSpace(raw)
+}
+
+func baseURLFromContext(ctx context.Context) string {
+	if v, ok := ctx.Value(baseURLContextKey{}).(string); ok {
+		return v
+	}
+	return ""
 }
 
 // Handler returns the root http.Handler.

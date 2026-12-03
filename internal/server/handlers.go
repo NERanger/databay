@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -89,44 +90,32 @@ func (s *Server) handleGetBlob(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, digest, info.ModTime(), f)
 }
 
-func (s *Server) handleCommitRecording(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	var req model.CommitRequest
-	if err := decodeJSONBody(r, &req); err != nil {
-		writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid json: %v", err))
-		return
-	}
+func (s *Server) commitRecording(ctx context.Context, id string, req model.CommitRequest) (*model.Recording, int, error) {
 	if len(req.Files) == 0 {
-		writeError(w, http.StatusBadRequest, "files must be non-empty")
-		return
+		return nil, http.StatusBadRequest, errors.New("files must be non-empty")
 	}
 
 	inputs := make([]inspect.FileInput, 0, len(req.Files))
 	for i := range req.Files {
 		req.Files[i].SHA256 = strings.ToLower(strings.TrimSpace(req.Files[i].SHA256))
 		if req.Files[i].Filename == "" || strings.ContainsAny(req.Files[i].Filename, `/\`) {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid filename %q", req.Files[i].Filename))
-			return
+			return nil, http.StatusBadRequest, fmt.Errorf("invalid filename %q", req.Files[i].Filename)
 		}
 		sz, err := s.blobs.Stat(req.Files[i].SHA256)
 		if err != nil {
 			if errors.Is(err, blob.ErrNotFound) {
-				writeError(w, http.StatusUnprocessableEntity, fmt.Sprintf("missing blob %s for %s", req.Files[i].SHA256, req.Files[i].Filename))
-				return
+				return nil, http.StatusUnprocessableEntity, fmt.Errorf("missing blob %s for %s", req.Files[i].SHA256, req.Files[i].Filename)
 			}
-			mapStoreError(w, err)
-			return
+			return nil, statusForStoreError(err), err
 		}
 		if req.Files[i].SizeBytes <= 0 {
 			req.Files[i].SizeBytes = sz
 		} else if req.Files[i].SizeBytes != sz {
-			writeError(w, http.StatusBadRequest, fmt.Sprintf("size mismatch for %s: declared %d, actual %d", req.Files[i].Filename, req.Files[i].SizeBytes, sz))
-			return
+			return nil, http.StatusBadRequest, fmt.Errorf("size mismatch for %s: declared %d, actual %d", req.Files[i].Filename, req.Files[i].SizeBytes, sz)
 		}
 		p, err := s.blobs.Path(req.Files[i].SHA256)
 		if err != nil {
-			mapStoreError(w, err)
-			return
+			return nil, statusForStoreError(err), err
 		}
 		inputs = append(inputs, inspect.FileInput{
 			Role:      req.Files[i].Role,
@@ -137,9 +126,34 @@ func (s *Server) handleCommitRecording(w http.ResponseWriter, r *http.Request) {
 	}
 
 	inspected := s.inspector.InspectBundle(inputs)
-	rec, err := s.store.CommitRecording(r.Context(), id, req, inspected)
+	rec, err := s.store.CommitRecording(ctx, id, req, inspected)
 	if err != nil {
-		mapStoreError(w, err)
+		return nil, statusForStoreError(err), err
+	}
+	return rec, http.StatusOK, nil
+}
+
+func statusForStoreError(err error) int {
+	switch {
+	case errors.Is(err, store.ErrNotFound), errors.Is(err, blob.ErrNotFound):
+		return http.StatusNotFound
+	case errors.Is(err, store.ErrInvalid), errors.Is(err, blob.ErrInvalidDigest), errors.Is(err, blob.ErrDigestMismatch):
+		return http.StatusBadRequest
+	default:
+		return http.StatusInternalServerError
+	}
+}
+
+func (s *Server) handleCommitRecording(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req model.CommitRequest
+	if err := decodeJSONBody(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Sprintf("invalid json: %v", err))
+		return
+	}
+	rec, status, err := s.commitRecording(r.Context(), id, req)
+	if err != nil {
+		writeError(w, status, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, rec)
